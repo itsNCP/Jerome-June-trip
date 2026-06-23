@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>LA → Erie Drive Guide</title>
+<style>
+  :root {
+    --terracotta: #c1694f;
+    --plum: #7a4f6d;
+    --teal: #78c8b4;
+    --olive: #7d8c5c;
+    --cream: #f8f3ec;
+    --dark: #2a2420;
+    --mid: #5a4a42;
+    --light: #e8e0d8;
+    --red-bg: #fdf0ed;
+    --red-text: #8b3520;
+    --yellow-bg: #fdf6e3;
+    --yellow-text: #7a5c10;
+    --green-bg: #eef6f2;
+    --green-text: #2d6b4f;
+    --card-radius: 12px;
+    --min-touch: 54px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--cream);
+    color: var(--dark);
+    font-size: 15px;
+    line-height: 1.5;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  .header {
+    background: var(--terracotta);
+    color: white;
+    padding: 20px 16px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 2px; }
+  .header .sub { font-size: 12px; opacity: 0.85; }
+
+  .legend {
+    display: flex;
+    gap: 10px;
+    padding: 9px 16px;
+    background: #f0e8de;
+    border-bottom: 1px solid var(--light);
+    flex-wrap: wrap;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--mid); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-red { background: #d94f30; }
+  .dot-yellow { background: #e6a817; }
+  .dot-green { background: #3a8f60; }
+
+  .depart-card {
+    margin: 12px 16px 0;
+    background: var(--dark);
+    color: white;
+    border-radius: var(--card-radius);
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .depart-card .left h2 { font-size: 15px; font-weight: 700; }
+  .depart-card .left p { font-size: 12px; opacity: 0.7; margin-top: 2px; }
+  .depart-card .right { font-size: 20px; font-weight: 700; color: var(--teal); }
+
+  .connector {
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    height: 26px;
+  }
+  .connector-line {
+    width: 2px;
+    height: 26px;
+    background: var(--light);
+    margin-left: 24px;
+    flex-shrink: 0;
+  }
+  .connector-dist { font-size: 11px; color: var(--mid); margin-left: 10px; }
+
+  .stop {
+    margin: 0 16px;
+    border-radius: var(--card-radius);
+    overflow: hidden;
+    background: white;
+    border: 1px solid var(--light);
+  }
+  .stop-header {
+    display: flex;
+    align-items: stretch;
+    min-height: var(--min-touch);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .heat-bar { width: 6px; flex-shrink: 0; }
+  .heat-red { background: #d94f30; }
+  .heat-yellow { background: #e6a817; }
+  .heat-green { background: #3a8f60; }
+
+  .stop-title-area { flex: 1; padding: 11px 10px 11px 13px; }
+  .stop-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--mid); margin-bottom: 1px; }
+  .stop-name { font-size: 16px; font-weight: 700; color: var(--dark); line-height: 1.2; }
+  .stop-meta { font-size: 11.5px; color: var(--mid); margin-top: 2px; }
+
+  .stop-right {
+    padding: 10px 13px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 5px;
+    min-width: 90px;
+  }
+  .time-block { text-align: right; }
+  .time-arrive { font-size: 13px; font-weight: 600; color: var(--dark); }
+  .time-depart { font-size: 11px; color: var(--mid); }
+  .temp-pill {
+    font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 20px; white-space: nowrap;
+  }
+  .temp-red { background: var(--red-bg); color: var(--red-text); }
+  .temp-yellow { background: var(--yellow-bg); color: var(--yellow-text); }
+  .temp-green { background: var(--green-bg); color: var(--green-text); }
+
+  .chevron { font-size: 13px; color: var(--mid); transition: transform 0.2s; line-height: 1; margin-top: 2px; }
+  .stop.open .chevron { transform: rotate(180deg); }
+
+  .stop-body { display: none; border-top: 1px solid var(--light); }
+  .stop.open .stop-body { display: block; }
+
+  .charge-strip {
+    background: #f0f7fb;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid #dceef5;
+    flex-wrap: wrap;
+  }
+  .charge-stat { display: flex; flex-direction: column; align-items: center; }
+  .charge-stat .val { font-size: 15px; font-weight: 700; color: #1a6b8a; }
+  .charge-stat .lbl { font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: 0.4px; }
+  .charge-strip .soc-arrow { font-size: 11px; color: var(--mid); }
+
+  .section { padding: 11px 14px; border-bottom: 1px solid #f0ece6; }
+  .section:last-child { border-bottom: none; }
+  .section-label {
+    font-size: 10px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 6px;
+  }
+  .label-heat { color: var(--red-text); }
+  .label-dog { color: #3a6e2a; }
+  .label-food { color: var(--terracotta); }
+  .label-sleep { color: var(--plum); }
+  .label-note { color: #1a6b8a; }
+
+  .section p { font-size: 13.5px; color: var(--mid); line-height: 1.55; }
+  .section p + p { margin-top: 5px; }
+
+  .alert-box {
+    background: var(--red-bg); border-left: 3px solid #d94f30;
+    border-radius: 0 8px 8px 0; padding: 9px 12px;
+    font-size: 13px; color: var(--red-text); line-height: 1.5;
+  }
+  .note-box {
+    background: var(--yellow-bg); border-left: 3px solid #e6a817;
+    border-radius: 0 8px 8px 0; padding: 9px 12px;
+    font-size: 13px; color: var(--yellow-text); line-height: 1.5;
+  }
+  .good-box {
+    background: var(--green-bg); border-left: 3px solid #3a8f60;
+    border-radius: 0 8px 8px 0; padding: 9px 12px;
+    font-size: 13px; color: var(--green-text); line-height: 1.5;
+  }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .pill {
+    font-size: 11px; padding: 3px 10px; border-radius: 20px;
+    border: 1px solid currentColor; line-height: 1.4; text-decoration: none;
+    display: inline-block;
+  }
+  .pill-orange { color: #8a3a10; background: #fdf0ea; border-color: #f0b090; }
+
+  .arrival {
+    margin: 12px 16px 36px;
+    background: var(--plum);
+    color: white;
+    border-radius: var(--card-radius);
+    padding: 18px 16px;
+    text-align: center;
+  }
+  .arrival h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .arrival p { font-size: 13px; opacity: 0.85; }
+  .arrival .time { font-size: 28px; font-weight: 700; color: var(--teal); margin: 6px 0 4px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>LA → Erie, CO</h1>
+  <div class="sub">1,034 mi · 8 charge stops · 17 hr 24 min total · Dog on board</div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="dot dot-red"></div> Danger heat (100°F+)</div>
+  <div class="legend-item"><div class="dot dot-yellow"></div> Warm (85–100°F)</div>
+  <div class="legend-item"><div class="dot dot-green"></div> Comfortable (&lt;85°F)</div>
+</div>
+
+<!-- DEPART -->
+<div class="depart-card">
+  <div class="left">
+    <h2>Depart Los Angeles</h2>
+    <p>85% charge · 1 hr 52 min to first stop</p>
+  </div>
+  <div class="right">8:39 AM</div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">127 mi</div></div>
+
+<!-- STOP 1: YERMO -->
+<div class="stop" id="stop1">
+  <div class="stop-header" onclick="toggle('stop1')">
+    <div class="heat-bar heat-yellow"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 1 · 23 min charge</div>
+      <div class="stop-name">Yermo, CA</div>
+      <div class="stop-meta">Eddie World SC · Sunrise Canyon Rd</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">10:31 AM</div>
+        <div class="time-depart">depart 10:59 AM</div>
+      </div>
+      <div class="temp-pill temp-yellow">~93°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">22%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 23 min →</div>
+      <div class="charge-stat"><div class="val">76%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">127 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="note-box">Around 90–93°F — warm but still morning and manageable. This is the last stop before the brutal Mojave-to-Vegas stretch. Don't rush it.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <div class="good-box"><strong>Best stop of the entire hot zone.</strong> It's mid-morning and under 95°F. Eddie World has a large lot with grass patches near the edges. Give her a real walk here — this is the last comfortable outdoor break until well into Utah. Pavement check: press your hand to the asphalt — if it's too hot to hold 5 seconds, use grass only. Bring water from the car.</div>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">146 mi</div></div>
+
+<!-- STOP 2: NORTH LAS VEGAS -->
+<div class="stop" id="stop2">
+  <div class="stop-header" onclick="toggle('stop2')">
+    <div class="heat-bar heat-red"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 2 · 21 min charge</div>
+      <div class="stop-name">North Las Vegas, NV</div>
+      <div class="stop-meta">Tesla Supercharger · North Las Vegas</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">1:02 PM</div>
+        <div class="time-depart">depart 1:27 PM</div>
+      </div>
+      <div class="temp-pill temp-red">~109°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 21 min →</div>
+      <div class="charge-stat"><div class="val">67%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">273 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="alert-box">⚠️ Peak danger zone. Forecast June 23: <strong>109°F</strong>. This is the hottest point of the entire drive. Arriving at 10% SoC means the car needs this stop — but minimize time outside to absolute minimum. Do not leave her in the car without Dog Mode on, even for 30 seconds.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <div class="alert-box">⚠️ Curb only. No real walk. Asphalt in Las Vegas at 1 PM can exceed 150°F — her paws will burn in seconds. Check pavement with your palm first. If there's any grass near the charger, use it. Keep it under 2 minutes. Get back in the AC.</div>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">117 mi</div></div>
+
+<!-- STOP 3: WASHINGTON UT -->
+<div class="stop" id="stop3">
+  <div class="stop-header" onclick="toggle('stop3')">
+    <div class="heat-bar heat-yellow"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 3 · 7 min charge</div>
+      <div class="stop-name">Washington, UT</div>
+      <div class="stop-meta">Tesla Supercharger · near St. George</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">4:03 PM</div>
+        <div class="time-depart">depart 4:13 PM</div>
+      </div>
+      <div class="temp-pill temp-yellow">~95°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 7 min →</div>
+      <div class="charge-stat"><div class="val">37%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">390 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="note-box">Still hot at ~95°F but you've gained elevation crossing into Utah. Meaningfully cooler than Vegas — the worst is behind you. Still not safe for extended outdoor time, but manageable for a very quick stop.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <p>Only 7 minutes here — just enough for a quick stretch. Find grass if there is any near the charger. Keep her off hot pavement. This is a top-up stop, not a rest stop — next proper break is Cedar City in 33 minutes.</p>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">41 mi</div></div>
+
+<!-- STOP 4: CEDAR CITY -->
+<div class="stop" id="stop4">
+  <div class="stop-header" onclick="toggle('stop4')">
+    <div class="heat-bar heat-yellow"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 4 · 20 min charge</div>
+      <div class="stop-name">Cedar City, UT</div>
+      <div class="stop-meta">Tesla Supercharger · 16 stalls · 250kW</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">4:46 PM</div>
+        <div class="time-depart">depart 5:10 PM</div>
+      </div>
+      <div class="temp-pill temp-yellow">~88°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 20 min →</div>
+      <div class="charge-stat"><div class="val">67%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">431 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="note-box">Cedar City sits at 5,800 ft — noticeably cooler. ~88°F is warm but out of the danger zone, and it's now late afternoon with the sun lower. The brutal heat is genuinely behind him now.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <div class="good-box">First real dog walk since Yermo — 8 hours later. She needs this. 20 minutes at the charger gives enough time for a proper stretch. The Cedar City charger area has open space and the elevation makes it comfortable. Check pavement but grass should be available nearby. Bring water.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-food">🍔 Dinner Stop</div>
+      <p>Arriving at 4:46 PM — perfect timing for an early dinner during the charge. Two great options in Cedar City:</p>
+      <p><strong>Hermie's Drive-In</strong> — 45+ year local institution, voted best burger in Utah. Drive-thru counter, Navajo tacos, steak sandwiches. Fast enough to eat during the 20-min charge window.</p>
+      <p><strong>All American Diner</strong> (501 S Main St) — classic 1950s diner, huge portions, patriotic decor. About 3 miles into town — worth it if he's hungry and wants a sit-down meal.</p>
+      <div class="pill-row">
+        <a class="pill pill-orange" href="https://maps.google.com/?q=Hermie%27s+Drive+In+Cedar+City+UT" target="_blank">📍 Hermie's Drive-In</a>
+        <a class="pill pill-orange" href="https://maps.google.com/?q=All+American+Diner+501+S+Main+St+Cedar+City+UT" target="_blank">📍 All American Diner</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">119 mi</div></div>
+
+<!-- STOP 5: RICHFIELD -->
+<div class="stop" id="stop5">
+  <div class="stop-header" onclick="toggle('stop5')">
+    <div class="heat-bar heat-green"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 5 · 21 min charge</div>
+      <div class="stop-name">Richfield, UT</div>
+      <div class="stop-meta">Tesla SC · 1050 W 1250 S · I-70 junction</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">6:39 PM</div>
+        <div class="time-depart">depart 7:04 PM</div>
+      </div>
+      <div class="temp-pill temp-green">~78°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 21 min →</div>
+      <div class="charge-stat"><div class="val">68%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">550 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-note">📍 Route Note</div>
+      <p>This is the pivot point — leaving I-15 here and heading east on I-70. The next 144 miles to Green River cross some beautiful canyon country in the evening light.</p>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="good-box">Genuinely comfortable. Richfield is at 5,300 ft and it's 6:30 PM — the air is cool and pleasant. The oppressive heat of the Mojave and Vegas feels like a different world.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <div class="good-box">Great stop. Cool evening air, small Utah town with open space around the charger. Give her a proper 15-minute walk — she's been in the car since Cedar City and it's now been a long day. No pavement heat concerns at this hour.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-sleep">😴 Sleep Option</div>
+      <p>It's been ~10 hours since departure. If he's fading, Richfield is a quiet, non-urban stop. A 2–3 hour nap here puts him on I-70 into Colorado around 9–10 PM — good timing for the mountain drive.</p>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">126 mi · enters I-70 east</div></div>
+
+<!-- STOP 6: GREEN RIVER -->
+<div class="stop" id="stop6">
+  <div class="stop-header" onclick="toggle('stop6')">
+    <div class="heat-bar heat-green"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 6 · 32 min charge</div>
+      <div class="stop-name">Green River, UT</div>
+      <div class="stop-meta">Tesla SC · Main St · longest charge stop</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">8:41 PM</div>
+        <div class="time-depart">depart 9:17 PM</div>
+      </div>
+      <div class="temp-pill temp-green">~73°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 32 min →</div>
+      <div class="charge-stat"><div class="val">82%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">676 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-note">📍 Strategic Stop</div>
+      <p>Longest charge of the trip at 32 min — topping up to 82% because the next 89 miles to Parachute climb significantly into the Rockies and eat range faster than flat driving. ABRP has this right: don't skip the charge here.</p>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="good-box">Beautiful. Mid-70s in the desert canyon at dusk — the red rock mesas around Green River glow in the last light. The Green River itself keeps the valley cool. A completely different world from this morning.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <div class="good-box"><strong>Best dog stop of the whole trip.</strong> 32 minutes at the charger, cool evening air, the actual Green River is a short walk away. There are grassy picnic areas and riverside paths with shade from the cottonwoods. She'll love it — cool temps, new smells, room to roam. Bring water and let her actually enjoy this one.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-sleep">😴 Best Car Sleep Stop</div>
+      <div class="good-box"><strong>Top pick for sleeping in the car.</strong> If he hasn't slept yet and it's been 12 hours, Green River at 8:41 PM is the ideal nap spot. Quiet small town, not a truck stop, calm at night. Sleep 2–3 hours here and wake up around midnight to push through I-70 into Colorado — night driving through the mountains is beautiful and traffic-free.</div>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">89 mi · mountain climb into Colorado</div></div>
+
+<!-- STOP 7: PARACHUTE -->
+<div class="stop" id="stop7">
+  <div class="stop-header" onclick="toggle('stop7')">
+    <div class="heat-bar heat-green"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 7 · 15 min charge</div>
+      <div class="stop-name">Parachute, CO</div>
+      <div class="stop-meta">Tesla Supercharger · Sinclair · 12 stalls</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">11:08 PM</div>
+        <div class="time-depart">depart 11:29 PM</div>
+      </div>
+      <div class="temp-pill temp-green">~68°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 15 min →</div>
+      <div class="charge-stat"><div class="val">57%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">765 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="good-box">Colorado canyon country late at night — around 68°F. The Colorado River runs through the valley here keeping the air cool. You've been in Colorado a little while now and it feels like it.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <p>15 minutes — enough for a decent stretch. The Sinclair station at this exit has open space. No heat concerns at all — dark, cool, quiet. Quick walk, water, back in the car for the push through Glenwood Canyon and Vail Pass.</p>
+    </div>
+    <div class="section">
+      <div class="section-label label-sleep">😴 Sleep Option</div>
+      <p>If he skipped sleeping at Green River and pushed through, Parachute is a reasonable late-night pull-over. Small town, quiet, Colorado River ambient sound. Only 2 hours from Erie at this point though — depends on how tired he is.</p>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">125 mi · Glenwood Canyon · Vail Pass 10,600 ft</div></div>
+
+<!-- STOP 8: EDWARDS -->
+<div class="stop" id="stop8">
+  <div class="stop-header" onclick="toggle('stop8')">
+    <div class="heat-bar heat-green"></div>
+    <div class="stop-title-area">
+      <div class="stop-label">Stop 8 · 17 min charge</div>
+      <div class="stop-name">Edwards, CO</div>
+      <div class="stop-meta">Tesla Supercharger · Vail Valley · 12 stalls</div>
+    </div>
+    <div class="stop-right">
+      <div class="time-block">
+        <div class="time-arrive">12:43 AM</div>
+        <div class="time-depart">depart 1:04 AM</div>
+      </div>
+      <div class="temp-pill temp-green">~55°F</div>
+      <div class="chevron">▼</div>
+    </div>
+  </div>
+  <div class="stop-body">
+    <div class="charge-strip">
+      <div class="charge-stat"><div class="val">10%</div><div class="lbl">arrive</div></div>
+      <div class="soc-arrow">→ 17 min →</div>
+      <div class="charge-stat"><div class="val">60%</div><div class="lbl">depart</div></div>
+      <div class="charge-stat" style="margin-left:auto"><div class="val">890 mi</div><div class="lbl">from LA</div></div>
+    </div>
+    <div class="section">
+      <div class="section-label label-heat">🌡 Heat</div>
+      <div class="good-box">Around 55°F at 12:43 AM in the Vail Valley — crisp mountain air at 7,000+ ft. A jacket weather stop. This is a completely different climate from the 109°F of Las Vegas 11 hours ago.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-dog">🐾 Dog Walk</div>
+      <div class="good-box">She will love this. Cool dark mountain air, quiet valley, no pavement heat whatsoever. Edwards Station shopping area has grass and good walking surfaces. Give her a full 15-minute walk — she's earned it after a long day. Let her sniff around. This is her best stop since Green River.</div>
+    </div>
+    <div class="section">
+      <div class="section-label label-sleep">😴 Best Car Sleep Spot</div>
+      <div class="good-box"><strong>Top pick if he hasn't slept yet.</strong> Only 2 hours from Erie, but the Vail Valley at 1 AM is genuinely peaceful and cool — perfect sleeping temperature in the car without needing AC. A 3-hour nap here means arriving in Erie around 6–7 AM fully rested instead of 3 AM exhausted. Up to him.</div>
+    </div>
+  </div>
+</div>
+
+<div class="connector"><div class="connector-line"></div><div class="connector-dist">144 mi · descent through Denver metro · familiar roads</div></div>
+
+<!-- ARRIVAL -->
+<div class="arrival">
+  <h2>🏠 Erie, Colorado</h2>
+  <div class="time">3:03 AM</div>
+  <p>1,034 miles from LA · 17 hr 24 min total</p>
+  <p style="margin-top:6px; font-size:12px; opacity:0.7;">11% battery on arrival · 14 hr 14 min driving · 2 hr 36 min charging</p>
+</div>
+
+<script>
+function toggle(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('open');
+}
+</script>
+</body>
+</html>
